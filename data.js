@@ -33,7 +33,26 @@ const GameData = {
             ANSWER: "RESPUESTA: ",
             ERROR_FULL: "¡SALA LLENA! Máximo 6 jugadores.",
             KICK: "EXPULSAR",
-            KICKED_MSG: "Has sido expulsado de la sala."
+            KICKED_MSG: "Has sido expulsado de la sala.",
+            EXIT: "SALIR",
+            JAIL_PAY: "PAGAR 50 CG",
+            JAIL_MSG: "Estás en la cárcel 🔒 ({n} intentos). Saca dobles o paga 50 CG.",
+            BUILD_HOUSE: "CONSTRUIR CASA",
+            SELL_HOUSE: "VENDER CASA",
+            MORTGAGE: "HIPOTECAR",
+            UNMORTGAGE: "DESHIPOTECAR",
+            HOUSES: "Casas",
+            HOTEL: "HOTEL",
+            MORTGAGED_STATE: "Hipotecada",
+            CHAT_PH: "Escribe un mensaje...",
+            WINNER_TITLE: "¡GANADOR!",
+            WINS_GAME: "gana la partida 🏆",
+            DISCONNECT_TITLE: "CONEXIÓN PERDIDA",
+            DISCONNECT_MSG: "El anfitrión se ha desconectado. La partida ha terminado.",
+            RETURN_MENU: "VOLVER AL MENÚ",
+            SURE_EXIT: "¿Salir de la partida?",
+            DOUBLES: "¡DOBLES!",
+            ROOM_CODE_INVALID: "Código inválido. Usa 3-20 letras o números (sin espacios ni símbolos)."
         },
         en: {
             MENU_TITLE: "MAIN MENU",
@@ -68,7 +87,26 @@ const GameData = {
             ANSWER: "ANSWER: ",
             ERROR_FULL: "ROOM FULL! Maximum 6 players.",
             KICK: "KICK",
-            KICKED_MSG: "You have been kicked from the room."
+            KICKED_MSG: "You have been kicked from the room.",
+            EXIT: "EXIT",
+            JAIL_PAY: "PAY 50 CG",
+            JAIL_MSG: "You are in jail 🔒 ({n} tries). Roll doubles or pay 50 CG.",
+            BUILD_HOUSE: "BUILD HOUSE",
+            SELL_HOUSE: "SELL HOUSE",
+            MORTGAGE: "MORTGAGE",
+            UNMORTGAGE: "UNMORTGAGE",
+            HOUSES: "Houses",
+            HOTEL: "HOTEL",
+            MORTGAGED_STATE: "Mortgaged",
+            CHAT_PH: "Type a message...",
+            WINNER_TITLE: "WINNER!",
+            WINS_GAME: "wins the game 🏆",
+            DISCONNECT_TITLE: "CONNECTION LOST",
+            DISCONNECT_MSG: "The host has disconnected. The game has ended.",
+            RETURN_MENU: "BACK TO MENU",
+            SURE_EXIT: "Leave the game?",
+            DOUBLES: "DOUBLES!",
+            ROOM_CODE_INVALID: "Invalid code. Use 3-20 letters or numbers (no spaces or symbols)."
         },
         fr: {
             MENU_TITLE: "MENU PRINCIPAL",
@@ -103,7 +141,26 @@ const GameData = {
             ANSWER: "RÉPONSE : ",
             ERROR_FULL: "SALLE PLEINE ! Max 6 joueurs.",
             KICK: "EXPULSER",
-            KICKED_MSG: "Vous avez été expulsé de la salle."
+            KICKED_MSG: "Vous avez été expulsé de la salle.",
+            EXIT: "QUITTER",
+            JAIL_PAY: "PAYER 50 CG",
+            JAIL_MSG: "Vous êtes en prison 🔒 ({n} essais). Faites un double ou payez 50 CG.",
+            BUILD_HOUSE: "CONSTRUIRE MAISON",
+            SELL_HOUSE: "VENDRE MAISON",
+            MORTGAGE: "HYPOTHÉQUER",
+            UNMORTGAGE: "REMBOURSER",
+            HOUSES: "Maisons",
+            HOTEL: "HÔTEL",
+            MORTGAGED_STATE: "Hypothéquée",
+            CHAT_PH: "Écrire un message...",
+            WINNER_TITLE: "GAGNANT !",
+            WINS_GAME: "remporte la partie 🏆",
+            DISCONNECT_TITLE: "CONNEXION PERDUE",
+            DISCONNECT_MSG: "L'hôte s'est déconnecté. La partie est terminée.",
+            RETURN_MENU: "RETOUR AU MENU",
+            SURE_EXIT: "Quitter la partie ?",
+            DOUBLES: "DOUBLE !",
+            ROOM_CODE_INVALID: "Code invalide. Utilisez 3-20 lettres ou chiffres (pas d'espaces ni symboles)."
         }
     },
     surprises: [
@@ -157,7 +214,9 @@ const GameData = {
         { id: "o47", type: "reward", title: { es: "TV Estelar", en: "Star TV", fr: "Télé Stellaire" }, text: { es: "Audiencia máxima. Recibe 135 CG.", en: "Max rating profits. Get 135 CG.", fr: "Audience record. Recevez 135 CG." }, delta: 135 },
         { id: "o48", type: "reward", title: { es: "Nave Antigua", en: "Old Ship", fr: "Vieux Vaisseau" }, text: { es: "Restauración exitosa. Recibe 85 CG.", en: "Successful restoration. Get 85 CG.", fr: "Restauration réussie. Recevez 85 CG." }, delta: 85 },
         { id: "o49", type: "reward", title: { es: "Energía Nueva", en: "New Energy", fr: "Nouvelle Énergie" }, text: { es: "Descubrimiento renovable. Recibe 250 CG.", en: "Renewable discovery. Get 250 CG.", fr: "Découverte renouvelable. Recevez 250 CG." }, delta: 250 },
-        { id: "o50", type: "reward", title: { es: "Gran Premio", en: "Grand Prize", fr: "Grand Prix" }, text: { es: "¡Viajero del Año! Recibe 300 CG.", en: "Traveler of the year. Get 300 CG.", fr: "Voyageur de l'année. Recevez 300 CG." }, delta: 300 }
+        { id: "o50", type: "reward", title: { es: "Gran Premio", en: "Grand Prize", fr: "Grand Prix" }, text: { es: "¡Viajero del Año! Recibe 300 CG.", en: "Traveler of the year. Get 300 CG.", fr: "Voyageur de l'année. Recevez 300 CG." }, delta: 300 },
+        { id: "j1", type: "jail", title: { es: "Arresto Estelar", en: "Stellar Arrest", fr: "Arrestation Stellaire" }, text: { es: "La patrulla espacial te detiene. ¡Ve a la cárcel!", en: "Space patrol arrests you. Go to jail!", fr: "La patrouille spatiale vous arrête. Allez en prison !" } },
+        { id: "j2", type: "jail", title: { es: "Confusión de Identidad", en: "Identity Mix-Up", fr: "Erreur d'Identité" }, text: { es: "Te confunden con un contrabandista. ¡Ve a la cárcel!", en: "Mistaken for a smuggler. Go to jail!", fr: "Confondu avec un contrebandier. Allez en prison !" } }
     ],
     questions: [
         { id: "q1", title: { es: "Desafío Cósmico", en: "Cosmic Challenge", fr: "Défi Cosmique" }, text: { es: "¿Cuál es el planeta más grande del Sistema Solar?", en: "Which is the largest planet in the Solar System?", fr: "Quelle est la plus grande planète du système solaire ?" }, answer: { es: "Júpiter", en: "Jupiter", fr: "Jupiter" }, reward: 50, penalty: -30 },
@@ -227,14 +286,14 @@ const GameData = {
         { name: "Titán", type: "property", color: "orange", price: 180, baseRent: 14, rent1: 70, rent2: 200, rent3: 550, rent4: 750, rentHotel: 950, houseCost: 100, mortgage: 90 }, // 11
         { name: "Urano", type: "property", color: "orange", price: 180, baseRent: 14, rent1: 70, rent2: 200, rent3: 550, rent4: 750, rentHotel: 950, houseCost: 100, mortgage: 90 }, // 12
         { name: "Neptuno", type: "property", color: "orange", price: 200, baseRent: 16, rent1: 80, rent2: 220, rent3: 600, rent4: 800, rentHotel: 1000, houseCost: 100, mortgage: 100 }, // 13
-        { name: "O2 SUPPLIES", type: "corner" }, // 14
+        { name: "CÁRCEL ESPACIAL", type: "corner" }, // 14
         { name: "Plutón", type: "property", color: "red", price: 220, baseRent: 18, rent1: 90, rent2: 250, rent3: 700, rent4: 875, rentHotel: 1050, houseCost: 150, mortgage: 110 }, // 15
         { name: "Cinturón de Asteroides", type: "property", color: "red", price: 220, baseRent: 18, rent1: 90, rent2: 250, rent3: 700, rent4: 875, rentHotel: 1050, houseCost: 150, mortgage: 110 }, // 16
         { name: "CÁPSULA DE SUERTE", type: "action", subType: "surprise" }, // 17
         { name: "Nube de Oort", type: "property", color: "red", price: 240, baseRent: 20, rent1: 100, rent2: 300, rent3: 750, rent4: 925, rentHotel: 1100, houseCost: 150, mortgage: 120 }, // 18
         { name: "Próxima Centauri", type: "property", color: "yellow", price: 260, baseRent: 22, rent1: 110, rent2: 330, rent3: 800, rent4: 975, rentHotel: 1150, houseCost: 150, mortgage: 130 }, // 19
         { name: "Alpha Centauri", type: "property", color: "yellow", price: 260, baseRent: 22, rent1: 110, rent2: 330, rent3: 800, rent4: 975, rentHotel: 1150, houseCost: 150, mortgage: 130 }, // 20
-        { name: "FATAL DEVIATION!!", type: "corner" }, // 21
+        { name: "IR A LA CÁRCEL", type: "corner", subType: "jail" }, // 21
         { name: "Sirio", type: "property", color: "yellow", price: 280, baseRent: 24, rent1: 120, rent2: 360, rent3: 850, rent4: 1025, rentHotel: 1200, houseCost: 150, mortgage: 140 }, // 22
         { name: "Nebulosa de Orión", type: "property", color: "green", price: 300, baseRent: 26, rent1: 130, rent2: 390, rent3: 900, rent4: 1100, rentHotel: 1275, houseCost: 200, mortgage: 150 }, // 23
         { name: "PREGUNTA ESPACIAL", type: "action", subType: "question" }, // 24

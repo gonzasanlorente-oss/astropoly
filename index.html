@@ -38,6 +38,7 @@
             <div class="room-info" style="display: flex; align-items: center; gap: 15px;">
                 <span>SALA: <span id="current-room-code" class="highlight">---</span></span>
                 <a href="GUIA_ASTROPOLY.pdf" download class="btn-cyan" style="font-size: 0.7rem; padding: 5px 12px; text-decoration: none; display: inline-block;">GUÍA PDF</a>
+                <button id="btn-exit-game" class="btn-purple" style="font-size: 0.7rem; padding: 5px 12px;">SALIR</button>
             </div>
             <h1 class="game-title">ASTROPOLY</h1>
             
@@ -62,6 +63,10 @@
                 <div class="my-controls">
                     <button id="btn-roll-dice" class="btn-cyan" disabled>TIRAR DADO</button>
                     <div id="dice-result" class="dice-display">--</div>
+                </div>
+                <div id="jail-controls" class="hidden" style="display: flex; flex-direction: column; gap: 8px; margin-top: 10px; align-items: center;">
+                    <div id="jail-status" style="font-size: 0.9rem; color: var(--neon-pink); text-shadow: 0 0 8px var(--neon-pink); text-align: center;"></div>
+                    <button id="btn-pay-jail" class="btn-purple" style="font-size: 0.8rem; padding: 8px 16px;">PAGAR 50 CG</button>
                 </div>
             </aside>
 
@@ -123,18 +128,58 @@
                 <div style="display: flex; justify-content: space-between;"><span id="label-mt">Valor Hipoteca</span> <span id="mt" class="highlight">0</span></div>
             </div>
 
-            <div class="modal-actions" style="display: flex; gap: 10px; justify-content: center;">
+            <div id="buy-section" style="display: flex; gap: 10px; justify-content: center;">
                 <button id="btn-buy" class="btn-cyan" style="padding: 10px; font-size: 0.9rem; flex: 1;"><span id="label-buy">COMPRAR POR</span> <span id="buy-price">0</span></button>
-                <button id="btn-pass" class="btn-purple" style="padding: 10px; font-size: 0.9rem; flex: 1;" id="label-pass">PASAR</button>
+                <button id="btn-pass" class="btn-purple" style="padding: 10px; font-size: 0.9rem; flex: 1;"><span id="label-pass">PASAR</span></button>
             </div>
+            <div id="manage-section" class="hidden" style="display: flex; flex-direction: column; gap: 8px; margin-top: 10px;">
+                <div id="manage-status" class="highlight" style="font-size: 0.9rem; text-align: center;"></div>
+                <button id="btn-build-house" class="btn-cyan" style="padding: 8px; font-size: 0.8rem; width: 100%;">➕ CONSTRUIR CASA</button>
+                <button id="btn-sell-house" class="btn-purple" style="padding: 8px; font-size: 0.8rem; width: 100%;">➖ VENDER CASA</button>
+                <button id="btn-mortgage" class="btn-purple" style="padding: 8px; font-size: 0.8rem; width: 100%;">💳 HIPOTECAR</button>
+                <button id="btn-unmortgage" class="btn-purple" style="padding: 8px; font-size: 0.8rem; width: 100%;">🔓 DESHIPOTECAR</button>
+                <button id="btn-manage-close" class="btn-cyan" style="padding: 8px; font-size: 0.8rem; width: 100%;">CERRAR</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Winner Modal -->
+    <div id="winner-modal" class="modal-overlay hidden">
+        <div class="modal-box border-glow-cyan" style="max-width: 450px;">
+            <div style="font-size: 4rem; margin-bottom: 10px;">🏆</div>
+            <h2 id="winner-title" style="font-size: 2.5rem; color: var(--neon-cyan); text-shadow: 0 0 15px var(--neon-cyan); margin-bottom: 15px;">¡GANADOR!</h2>
+            <p id="winner-text" style="font-size: 1.5rem; margin-bottom: 25px;">Jugador gana la partida</p>
+            <div class="modal-actions" style="display: flex; gap: 10px; justify-content: center; flex-wrap: wrap;">
+                <button id="btn-rematch" class="btn-cyan">REINICIAR</button>
+                <button id="btn-return-menu" class="btn-purple">VOLVER AL MENÚ</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Disconnect Modal (clients) -->
+    <div id="disconnect-modal" class="modal-overlay hidden">
+        <div class="modal-box border-glow-purple">
+            <div style="font-size: 3rem; margin-bottom: 10px;">📡</div>
+            <h2 id="disconnect-title" style="color: var(--neon-pink); font-size: 1.8rem; margin-bottom: 15px;">CONEXIÓN PERDIDA</h2>
+            <p id="disconnect-msg" style="font-size: 1.2rem;">El anfitrión se ha desconectado.</p>
+            <button id="btn-disconnect-return" class="btn-purple" style="margin-top: 20px;">VOLVER AL MENÚ</button>
+        </div>
+    </div>
+
+    <!-- Chat -->
+    <div id="chat-widget">
+        <button id="chat-toggle" title="Chat">💬</button>
+        <div id="chat-box" class="hidden">
+            <div id="chat-messages"></div>
+            <input type="text" id="chat-input" placeholder="Escribe un mensaje..." autocomplete="off">
         </div>
     </div>
 
     <!-- Notification Overlay -->
     <div id="notification-container"></div>
 
-    <!-- Libraries -->
-    <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+    <!-- Libraries. SRI (Subresource Integrity) pins the exact CDN file to prevent supply-chain tampering -->
+    <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js" integrity="sha384-PMNj1TmCgXfW24/rfIyxYSAWwj2mffkMfguUWv08iNFcy0kTC0JN7E/tE+pJ7+fa" crossorigin="anonymous"></script>
     <script src="data.js?v=3"></script>
     <script src="multiplayer.js?v=3"></script>
     <script src="app.js?v=3"></script>
