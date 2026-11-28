@@ -56,7 +56,8 @@
             ROOM_NOT_FOUND: "Sala no encontrada. Revisa el código con el anfitrión.",
             ROOM_CODE_TAKEN: "Ese código ya está en uso. Elige otro.",
             CONNECTION_ERROR: "Error de conexión. Revisa tu red e inténtalo de nuevo.",
-            JOIN_TIMEOUT: "No se pudo conectar a la sala. Comprueba el código y que el anfitrión siga dentro."
+            JOIN_TIMEOUT: "No se pudo conectar a la sala. Comprueba el código y que el anfitrión siga dentro.",
+            NAT_BLOCKED: "Tu red bloquea la conexión directa con el anfitrión. Prueba con otro Wi-Fi (o los dos en la misma Wi-Fi)."
         },
         en: {
             MENU_TITLE: "MAIN MENU",
@@ -114,7 +115,8 @@
             ROOM_NOT_FOUND: "Room not found. Check the code with the host.",
             ROOM_CODE_TAKEN: "That code is already in use. Pick another one.",
             CONNECTION_ERROR: "Connection error. Check your network and try again.",
-            JOIN_TIMEOUT: "Could not connect to the room. Check the code and that the host is still online."
+            JOIN_TIMEOUT: "Could not connect to the room. Check the code and that the host is still online.",
+            NAT_BLOCKED: "Your network blocks a direct connection to the host. Try another Wi-Fi (or put both devices on the same Wi-Fi)."
         },
         fr: {
             MENU_TITLE: "MENU PRINCIPAL",
@@ -172,7 +174,8 @@
             ROOM_NOT_FOUND: "Salle introuvable. Vérifiez le code avec l'hôte.",
             ROOM_CODE_TAKEN: "Ce code est déjà utilisé. Choisissez-en un autre.",
             CONNECTION_ERROR: "Erreur de connexion. Vérifiez votre réseau et réessayez.",
-            JOIN_TIMEOUT: "Impossible de rejoindre la salle. Vérifiez le code et que l'hôte est toujours connecté."
+            JOIN_TIMEOUT: "Impossible de rejoindre la salle. Vérifiez le code et que l'hôte est toujours connecté.",
+            NAT_BLOCKED: "Votre réseau bloque la connexion directe avec l'hôte. Essayez un autre Wi-Fi (ou mettez les deux appareils sur le même Wi-Fi)."
         }
     },
     surprises: [

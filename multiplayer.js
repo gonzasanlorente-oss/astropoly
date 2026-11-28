@@ -160,12 +160,14 @@ function joinGame(hostId, onDataCb, onJoinSuccess) {
     let voluntarilyLeft = false;
     let opened = false;
     let failedReported = false;
+    let iceWatch = null;
 
     const reportFailure = (reason) => {
         if (failedReported || opened || peerClosedByUs) return;
         failedReported = true;
         clearTimeout(joinTimeoutId);
         joinTimeoutId = null;
+        clearInterval(iceWatch);
         try { if (conn) conn.close(); } catch (e) { }
         if (window.onJoinFailedLocal) window.onJoinFailedLocal(reason);
     };
@@ -174,11 +176,24 @@ function joinGame(hostId, onDataCb, onJoinSuccess) {
     // clear message instead of hanging on "Conectando..." indefinitely.
     joinTimeoutId = setTimeout(() => reportFailure('join-timeout'), 15000);
     conn.on('error', () => reportFailure('connection'));
+    // Tell "blocked network" apart from "wrong room code": when ICE fails the two
+    // devices cannot reach each other and only a TURN relay can fix it.
+    iceWatch = setInterval(() => {
+        if (!conn) { clearInterval(iceWatch); return; }
+        const pc = conn.peerConnection;
+        if (!pc) return;
+        clearInterval(iceWatch);
+        pc.addEventListener('iceconnectionstatechange', () => {
+            if (pc.iceConnectionState === 'failed') reportFailure('ice-failed');
+        });
+    }, 250);
+    setTimeout(() => clearInterval(iceWatch), 30000);
     conn.on('open', () => {
         if (failedReported) { try { conn.close(); } catch (e) { } return; }
         opened = true;
         clearTimeout(joinTimeoutId);
         joinTimeoutId = null;
+        clearInterval(iceWatch);
         onJoinSuccess();
     });
     conn.on('data', (data) => {

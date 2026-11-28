@@ -63,6 +63,20 @@ function validRoomCode(code) {
     return ROOM_CODE_RE.test(code);
 }
 
+// Hosts get a short code by default (5 chars, no 0/O/1/I) so it can actually be
+// typed on a phone; the old default was a 36-character UUID.
+const ROOM_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+let autoCodeRetries = 0;
+let pendingAutoCode = false;
+function randomRoomCode(length = 5) {
+    const bytes = new Uint8Array(length);
+    if (window.crypto && window.crypto.getRandomValues) window.crypto.getRandomValues(bytes);
+    else for (let i = 0; i < length; i++) bytes[i] = Math.floor(Math.random() * 256);
+    let code = '';
+    for (let i = 0; i < length; i++) code += ROOM_CODE_ALPHABET[bytes[i] % ROOM_CODE_ALPHABET.length];
+    return code;
+}
+
 function leaveToMenu() {
     stopHeartbeat();
     closePeer(); // signaling socket + every data connection
@@ -128,17 +142,7 @@ function failLobbyAttempt(message) {
 
 function initUI() {
     // Menus
-    document.getElementById('btn-create-game').addEventListener('click', () => {
-        const raw = document.getElementById('create-code').value.trim();
-        if (raw && !validRoomCode(raw)) {
-            alert(GameData.languages[currentLang].ROOM_CODE_INVALID);
-            return;
-        }
-        const customId = raw || null;
-        if (typeof Peer === 'undefined') {
-            showNotification(GameData.languages[currentLang].CONNECTION_ERROR);
-            return;
-        }
+    function startCreate(customId) {
         setLobbyBusy('Creando sala...');
         initPeer(
             (id) => {
@@ -167,6 +171,21 @@ function initUI() {
             (peerid) => { console.log('Peer joined: ', peerid); },
             customId
         );
+    }
+
+    document.getElementById('btn-create-game').addEventListener('click', () => {
+        const raw = document.getElementById('create-code').value.trim();
+        if (raw && !validRoomCode(raw)) {
+            alert(GameData.languages[currentLang].ROOM_CODE_INVALID);
+            return;
+        }
+        if (typeof Peer === 'undefined') {
+            showNotification(GameData.languages[currentLang].CONNECTION_ERROR);
+            return;
+        }
+        autoCodeRetries = 0;
+        pendingAutoCode = !raw;
+        startCreate(raw || randomRoomCode());
     });
 
     document.getElementById('btn-join-game').addEventListener('click', () => {
@@ -413,7 +432,9 @@ function initUI() {
     // A join attempt that never opens (blocked NAT/firewall) or drops early.
     window.onJoinFailedLocal = function(reason) {
         const texts = GameData.languages[currentLang] || GameData.languages['es'];
-        failLobbyAttempt(reason === 'join-timeout' ? texts.JOIN_TIMEOUT : texts.CONNECTION_ERROR);
+        if (reason === 'join-timeout') failLobbyAttempt(texts.JOIN_TIMEOUT);
+        else if (reason === 'ice-failed') failLobbyAttempt(texts.NAT_BLOCKED);
+        else failLobbyAttempt(texts.CONNECTION_ERROR);
     };
 
     // PeerJS error handler: re-enable buttons and show readable message
@@ -423,6 +444,12 @@ function initUI() {
         if (type === 'peer-unavailable') {
             userMsg = (texts.ROOM_NOT_FOUND || 'Sala no encontrada. Verifica el código.');
         } else if (type === 'unavailable-id') {
+            // A generated code collided: try another one before bothering the host.
+            if (pendingAutoCode && autoCodeRetries < 3) {
+                autoCodeRetries++;
+                startCreate(randomRoomCode());
+                return;
+            }
             userMsg = (texts.ROOM_CODE_TAKEN || 'Ese código ya está en uso. Elige otro.');
         } else if (type === 'network' || type === 'server-error') {
             userMsg = (texts.CONNECTION_ERROR || 'Error de red. Verifica tu conexión.');
