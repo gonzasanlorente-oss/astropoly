@@ -110,14 +110,20 @@ function setLobbyBusy(message) {
 
 // Aborts a failed create/join attempt: frees the signaling socket, restores the
 // menu and tells the player what went wrong (it used to just hang forever).
+// A single attempt can report the failure twice (PeerJS error + connection
+// close), so only the first toast is kept.
+let lastLobbyFailureAt = 0;
 function failLobbyAttempt(message) {
+    const now = Date.now();
+    const duplicate = now - lastLobbyFailureAt < 2000;
+    lastLobbyFailureAt = now;
     closePeer();
     isHost = false;
     myPeerId = null;
     setLobbyBusy(null);
     document.getElementById('game-screen').classList.remove('active');
     document.getElementById('main-menu').classList.add('active');
-    if (message) showNotification(message);
+    if (message && !duplicate) showNotification(message);
 }
 
 function initUI() {

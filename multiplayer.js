@@ -5,6 +5,7 @@ let isHost = false;
 let myPeerId = null;
 let peerClosedByUs = false;
 let peerReconnectAttempts = 0;
+let joinTimeoutId = null;
 const PEER_MAX_RECONNECT = 3;
 
 const gameState = {
@@ -87,6 +88,8 @@ const peerConfig = {
 function closePeer() {
     peerClosedByUs = true;
     peerReconnectAttempts = 0;
+    clearTimeout(joinTimeoutId);
+    joinTimeoutId = null;
     if (conn) { try { conn.close(); } catch (e) { } conn = null; }
     conns.forEach(c => { try { c.close(); } catch (e) { } });
     conns = [];
@@ -159,21 +162,23 @@ function joinGame(hostId, onDataCb, onJoinSuccess) {
     let failedReported = false;
 
     const reportFailure = (reason) => {
-        if (failedReported || opened) return;
+        if (failedReported || opened || peerClosedByUs) return;
         failedReported = true;
-        clearTimeout(connectTimeout);
+        clearTimeout(joinTimeoutId);
+        joinTimeoutId = null;
         try { if (conn) conn.close(); } catch (e) { }
         if (window.onJoinFailedLocal) window.onJoinFailedLocal(reason);
     };
     conn = peer.connect(hostId);
     // A blocked NAT/firewall leaves the handshake pending forever: fail with a
     // clear message instead of hanging on "Conectando..." indefinitely.
-    const connectTimeout = setTimeout(() => reportFailure('join-timeout'), 15000);
+    joinTimeoutId = setTimeout(() => reportFailure('join-timeout'), 15000);
     conn.on('error', () => reportFailure('connection'));
     conn.on('open', () => {
         if (failedReported) { try { conn.close(); } catch (e) { } return; }
         opened = true;
-        clearTimeout(connectTimeout);
+        clearTimeout(joinTimeoutId);
+        joinTimeoutId = null;
         onJoinSuccess();
     });
     conn.on('data', (data) => {
