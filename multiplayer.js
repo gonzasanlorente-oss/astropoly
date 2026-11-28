@@ -59,28 +59,16 @@ function maybeAdvanceTurn() {
 // Colors for 6 players
 const playerColors = ['#ff3333', '#3366ff', '#33ff33', '#ffff33', '#ff00ff', '#00ffff'];
 
-// WebRTC Config for restrictive networks (Schools/Institutes)
+// WebRTC Config for peer-to-peer discovery
 const peerConfig = {
     config: {
         'iceServers': [
             { urls: 'stun:stun.l.google.com:19302' },
             { urls: 'stun:stun1.l.google.com:19302' },
             { urls: 'stun:stun2.l.google.com:19302' },
-            {
-                urls: "turn:openrelay.metered.ca:80",
-                username: "openrelayproject",
-                credential: "openrelayproject"
-            },
-            {
-                urls: "turn:openrelay.metered.ca:443",
-                username: "openrelayproject",
-                credential: "openrelayproject"
-            },
-            {
-                urls: "turn:openrelay.metered.ca:443?transport=tcp",
-                username: "openrelayproject",
-                credential: "openrelayproject"
-            }
+            { urls: 'stun:stun3.l.google.com:19302' },
+            { urls: 'stun:stun4.l.google.com:19302' },
+            { urls: 'stun:stun.cloudflare.com:3478' }
         ]
     }
 };
@@ -94,7 +82,9 @@ function initPeer(onOpenCb, onDataCb, onConnectionCb, customId = null) {
 
     peer.on('error', (err) => {
         console.error('Peer error:', err);
-        if (window.showNotificationLocal) {
+        if (window.onPeerErrorLocal) {
+            window.onPeerErrorLocal(err);
+        } else if (window.showNotificationLocal) {
             window.showNotificationLocal('Error de conexión: ' + err.type);
         }
     });
@@ -139,7 +129,10 @@ function joinGame(hostId, onDataCb, onJoinSuccess) {
         } else if (data.type === 'NOTIFICATION') {
             if (window.showNotificationLocal) window.showNotificationLocal(data.message);
         } else if (data.type === 'CARD_DRAWN') {
-            if (window.showCardLocal) window.showCardLocal(data.card);
+            if (window.showCardLocal) window.showCardLocal(data.card, data.player);
+        } else if (data.type === 'ANSWER_REVEALED') {
+            const el = document.getElementById('modal-answer-text');
+            if (el) el.classList.remove('hidden');
         } else if (data.type === 'CLOSE_CARD') {
             document.getElementById('card-modal').classList.add('hidden');
         } else if (data.type === 'CHAT') {
@@ -173,10 +166,11 @@ function broadcastState() {
 function addPlayerBase(id, name) {
     if (gameState.players.length >= 6) return;
     if (gameState.players.some(p => p.id === id)) return;
+    const availableColor = playerColors.find(c => !gameState.players.some(p => p.color === c)) || playerColors[gameState.players.length % playerColors.length];
     gameState.players.push({
         id: id,
         name: name,
-        color: playerColors[gameState.players.length],
+        color: availableColor,
         position: 0,
         credits: 1000,
         properties: [],
@@ -243,6 +237,8 @@ function removePlayerById(targetId, msg) {
         gameState.turnIndex--;
     } else if (idx === gameState.turnIndex) {
         gameState.hasRolled = false;
+        gameState.extraRoll = false;
+        gameState.consecutiveDoubles = 0;
     }
     const [removed] = gameState.players.splice(idx, 1);
     if (msg) notifyAll(msg);
@@ -454,9 +450,14 @@ function handleAction(data, senderId) {
     } else if (data.action === 'NEXT_TURN') {
         // Idempotent: only resolve the turn if it's still pending (avoids double
         // advances when several clients close the same card modal).
-        if (!gameState.hasRolled) return;
+        if (!gameState.hasRolled && !gameState.skipNextAdvance) return;
         maybeAdvanceTurn();
         broadcastState();
+        conns.forEach(c => { if (c.open) c.send({ type: 'CLOSE_CARD' }); });
+        if (typeof document !== 'undefined') {
+            const cm = document.getElementById('card-modal');
+            if (cm) cm.classList.add('hidden');
+        }
 
     } else if (data.action === 'PAY_JAIL') {
         if (player.jailTurns > 0) {
@@ -530,6 +531,7 @@ function handleAction(data, senderId) {
 
     } else if (data.action === 'START_GAME') {
         if (senderId !== myPeerId) return; // host only
+        if (gameState.players.length < 2) return; // minimum 2 players
         gameState.lastDice = null;
         gameState.started = true;
         gameState.turnIndex = 0;

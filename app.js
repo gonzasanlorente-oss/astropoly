@@ -58,7 +58,7 @@ function escapeHtml(str) {
     return String(str == null ? '' : str).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 
-const ROOM_CODE_RE = /^[A-Za-z0-9]{3,20}$/; // alphanumeric only, matching PeerJS's allowed charset
+const ROOM_CODE_RE = /^[A-Za-z0-9_-]{3,64}$/; // alphanumeric + hyphens/underscores, supports PeerJS UUIDs
 function validRoomCode(code) {
     return ROOM_CODE_RE.test(code);
 }
@@ -377,6 +377,27 @@ function initUI() {
         Sound.tick();
     };
     window.showNotificationLocal = showNotification;
+
+    // PeerJS error handler: re-enable buttons and show readable message
+    window.onPeerErrorLocal = function(type, msg) {
+        const texts = GameData.languages[currentLang] || GameData.languages['es'];
+        let userMsg;
+        if (type === 'peer-unavailable') {
+            userMsg = (texts.ROOM_NOT_FOUND || 'Sala no encontrada. Verifica el código.');
+        } else if (type === 'unavailable-id') {
+            userMsg = (texts.ROOM_CODE_TAKEN || 'Ese código ya está en uso. Elige otro.');
+        } else if (type === 'network' || type === 'server-error') {
+            userMsg = (texts.CONNECTION_ERROR || 'Error de red. Verifica tu conexión.');
+        } else {
+            userMsg = msg || (texts.CONNECTION_ERROR || 'Error de conexión.');
+        }
+        showNotification(userMsg, 'error');
+        // Re-enable create/join buttons so the user can retry
+        const btnCreate = document.getElementById('btn-create-room');
+        const btnJoin   = document.getElementById('btn-join-room');
+        if (btnCreate) btnCreate.disabled = false;
+        if (btnJoin)   btnJoin.disabled   = false;
+    };
 }
 
 function sendChat() {

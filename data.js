@@ -1,4 +1,4 @@
-const GameData = {
+﻿const GameData = {
     languages: {
         es: {
             MENU_TITLE: "MENÚ PRINCIPAL",
@@ -164,7 +164,7 @@ const GameData = {
         }
     },
     surprises: [
-        { id: "m1", type: "penalty", title: { es: "Exceso de Velocidad Luz", en: "Light Speed Excess", fr: "Excès de Vitessse Lumière" }, text: { es: "Viajabas rápido cerca de nebulosa escolar. Paga 50 CG.", en: "Speeding near school nebula. Pay 50 CG.", fr: "Vitesse excessive près d'une nébuleuse. Payez 50 CG." }, delta: -50 },
+        { id: "m1", type: "penalty", title: { es: "Exceso de Velocidad Luz", en: "Light Speed Excess", fr: "Excès de Vitesse Lumière" }, text: { es: "Viajabas rápido cerca de nebulosa escolar. Paga 50 CG.", en: "Speeding near school nebula. Pay 50 CG.", fr: "Vitesse excessive près d'une nébuleuse. Payez 50 CG." }, delta: -50 },
         { id: "m2", type: "penalty", title: { es: "Fuga de Oxígeno", en: "Oxygen Leak", fr: "Fuite d'Oxygène" }, text: { es: "Traje espacial con rotura. Paga 100 CG.", en: "Space suit leak. Pay 100 CG.", fr: "Fuite dans la combinaison spatiale. Payez 100 CG." }, delta: -100 },
         { id: "m3", type: "penalty", title: { es: "Mantenimiento Orbital", en: "Orbital Maintenance", fr: "Maintenance Orbitale" }, text: { es: "Tasa de mantenimiento: 25 CG por propiedad.", en: "Maintenance fee: 25 CG per property.", fr: "Frais de maintenance : 25 CG par propriété." }, delta: -25 },
         { id: "m4", type: "penalty", title: { es: "Peaje de Agujero de Gusano", en: "Wormhole Toll", fr: "Péage Trou de Ver" }, text: { es: "Atajo ilegal, policía te atrapó. Paga 40 CG.", en: "Illegal shortcut caught. Pay 40 CG.", fr: "Raccourci illégal détecté. Payez 40 CG." }, delta: -40 },
@@ -203,7 +203,7 @@ const GameData = {
         { id: "o36", type: "reward", title: { es: "Reembolso Fuel", en: "Fuel Refund", fr: "Remboursement Carburant" }, text: { es: "Error en factura. Recibe 60 CG.", en: "Fuel bill error refund. Get 60 CG.", fr: "Erreur facturation. Recevez 60 CG." }, delta: 60 },
         { id: "o37", type: "reward", title: { es: "Patrocinio", en: "Sponsorship", fr: "Parrainage" }, text: { es: "Contrato publicitario. Recibe 140 CG.", en: "Advertising contract. Get 140 CG.", fr: "Contrat pub. Recevez 140 CG." }, delta: 140 },
         { id: "o38", type: "reward", title: { es: "Captura Pirata", en: "Pirate Bounty", fr: "Prime Pirate" }, text: { es: "Buscado capturado. Recibe 220 CG.", en: "Wanted pirate captured. Get 220 CG.", fr: "Pirate capturé. Recevez 220 CG." }, delta: 220 },
-        { id: "o39", type: "reward", title: { es: "Inversión Cripto", en: "Crypto Profit", fr: "Profil Crypto" }, text: { es: "Beneficios de LunaCoin. Recibe 90 CG.", en: "LunaCoin gains. Get 90 CG.", fr: "Gains LunaCoin. Recevez 90 CG." }, delta: 90 },
+        { id: "o39", type: "reward", title: { es: "Inversión Cripto", en: "Crypto Profit", fr: "Profit Crypto" }, text: { es: "Beneficios de LunaCoin. Recibe 90 CG.", en: "LunaCoin gains. Get 90 CG.", fr: "Gains LunaCoin. Recevez 90 CG." }, delta: 90 },
         { id: "o40", type: "reward", title: { es: "Derechos de Autor", en: "Copyright", fr: "Droits d'Auteur" }, text: { es: "Tu canción es un éxito. Recibe 110 CG.", en: "Music hit royalties. Get 110 CG.", fr: "Succès musical. Recevez 110 CG." }, delta: 110 },
         { id: "o41", type: "reward", title: { es: "Subvención", en: "Grant", fr: "Subvention" }, text: { es: "Fondos de investigación. Recibe 130 CG.", en: "Research funding. Get 130 CG.", fr: "Aide recherche. Recevez 130 CG." }, delta: 130 },
         { id: "o42", type: "reward", title: { es: "Cristales", en: "Energy Crystals", fr: "Cristaux d'Énergie" }, text: { es: "Energía pura hallada. Recibe 160 CG.", en: "Pure energy found. Get 160 CG.", fr: "Énergie pure. Recevez 160 CG." }, delta: 160 },
