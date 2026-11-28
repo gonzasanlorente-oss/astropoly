@@ -178,15 +178,19 @@
     <!-- Notification Overlay -->
     <div id="notification-container"></div>
 
-    <!-- Optional TURN relay for restrictive networks (mobile data, school/office
-         Wi-Fi). Define window.ASTROPOLY_ICE_SERVERS before the scripts below:
-         <script>window.ASTROPOLY_ICE_SERVERS = [{ urls: 'turn:HOST:3478', username: 'USER', credential: 'PASS' }];</script>
-         Without TURN only direct (STUN) peer connections are possible. -->
-
-    <!-- Libraries. SRI (Subresource Integrity) pins the exact CDN file to prevent supply-chain tampering -->
-    <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js" integrity="sha384-PMNj1TmCgXfW24/rfIyxYSAWwj2mffkMfguUWv08iNFcy0kTC0JN7E/tE+pJ7+fa" crossorigin="anonymous"></script>
-    <script src="data.js?v=4"></script>
-    <script src="multiplayer.js?v=4"></script>
-    <script src="app.js?v=4"></script>
+    <!-- Firebase Realtime Database: the game state travels through the database,
+         so multiplayer works on mobile data and restrictive networks (no WebRTC,
+         no NAT, no TURN relay needed). -->
+    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
+    <script>
+        // Database URL of this Firebase project. If the Realtime Database was
+        // created in another region, paste here the URL shown in the console
+        // (Realtime Database > Data).
+        window.ASTROPOLY_DB_URL = 'https://astropoly-game-default-rtdb.europe-west1.firebasedatabase.app';
+    </script>
+    <script src="data.js?v=5"></script>
+    <script src="multiplayer.js?v=5"></script>
+    <script src="app.js?v=5"></script>
 </body>
 </html>

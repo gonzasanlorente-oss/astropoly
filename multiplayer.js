@@ -1,12 +1,13 @@
-let peer = null;
-let conn = null; // for clients
-let conns = [];  // for host
+let conn = null;        // kept for the "am I in a room?" checks below
+let conns = [];         // host: one virtual connection per remote player
 let isHost = false;
 let myPeerId = null;
 let peerClosedByUs = false;
-let peerReconnectAttempts = 0;
 let joinTimeoutId = null;
-const PEER_MAX_RECONNECT = 3;
+let db = null;          // firebase.database()
+let roomRef = null;     // rooms/<CODE>
+let presenceRef = null; // rooms/<CODE>/presence/<myPeerId>
+let unsubscribers = []; // listeners to detach when leaving
 
 const gameState = {
     players: [],
@@ -63,181 +64,249 @@ function maybeAdvanceTurn() {
 // Colors for 6 players
 const playerColors = ['#ff3333', '#3366ff', '#33ff33', '#ffff33', '#ff00ff', '#00ffff'];
 
-// WebRTC Config for peer-to-peer discovery
-const peerConfig = {
-    config: {
-        // Optional TURN relay: define window.ASTROPOLY_ICE_SERVERS before this
-        // script loads to add your own TURN credentials. Without TURN only
-        // direct (STUN) connections are possible, and restrictive networks
-        // (mobile data, school/office Wi-Fi, symmetric NAT) cannot connect.
-        'iceServers': (Array.isArray(window.ASTROPOLY_ICE_SERVERS) && window.ASTROPOLY_ICE_SERVERS.length)
-            ? window.ASTROPOLY_ICE_SERVERS
-            : [
-            { urls: 'stun:stun.l.google.com:19302' },
-            { urls: 'stun:stun1.l.google.com:19302' },
-            { urls: 'stun:stun2.l.google.com:19302' },
-            { urls: 'stun:stun3.l.google.com:19302' },
-            { urls: 'stun:stun4.l.google.com:19302' },
-            { urls: 'stun:stun.cloudflare.com:3478' }
-        ]
-    }
-};
+/* ===== Transport: Firebase Realtime Database relay ===== */
+// The devices never connect to each other. The host writes the game state into
+// a room node and every player listens to it, so mobile data, school Wi-Fi and
+// symmetric NAT are no longer a problem (that is what STUN/TURN had to solve).
+// window.ASTROPOLY_DB_URL (set in index.html) points to the project database.
 
-// Closes the signaling socket and every data connection. Used when leaving a
-// game and before retrying a create/join attempt that failed.
+function initDatabase() {
+    if (typeof firebase === 'undefined') {
+        console.error('Firebase SDK is not loaded');
+        return false;
+    }
+    const url = window.ASTROPOLY_DB_URL;
+    if (!url) {
+        console.error('window.ASTROPOLY_DB_URL is not set');
+        return false;
+    }
+    if (!firebase.apps.length) firebase.initializeApp({ databaseURL: url });
+    db = firebase.database();
+    // Local development: "http://127.0.0.1:9000?ns=demo-astropoly" runs against
+    // the Firebase database emulator instead of the real project.
+    if (/^http:\/\//.test(url)) {
+        try {
+            const parsed = new URL(url);
+            const namespace = parsed.searchParams.get('ns');
+            db.useEmulator(parsed.hostname, parseInt(parsed.port, 10) || 9000, namespace ? { namespace } : undefined);
+        } catch (e) { console.warn('useEmulator failed:', e); }
+    }
+    return true;
+}
+
+// Unique id for this browser tab; it is also the player id the host sees.
+function newPlayerId() {
+    return 'p' + Math.random().toString(36).slice(2, 10) + Math.random().toString(36).slice(2, 6);
+}
+
+// Host-side stand-in for a peer connection, so the rest of the game code (which
+// sends to `conns`) keeps working: a message becomes a write to that player's
+// event node.
+function makeVirtualConn(ref, peerId) {
+    return {
+        peer: peerId,
+        open: true,
+        _lastSeen: Date.now(),
+        send(msg) { ref.child('events/' + peerId).push(msg); },
+        close() { try { ref.child('presence/' + peerId).remove(); } catch (e) { } }
+    };
+}
+
+// Leaves the room: detaches listeners and removes our node (the whole room when
+// we are the host). Used when leaving a game and before retrying an attempt.
 function closePeer() {
     peerClosedByUs = true;
-    peerReconnectAttempts = 0;
     clearTimeout(joinTimeoutId);
     joinTimeoutId = null;
-    if (conn) { try { conn.close(); } catch (e) { } conn = null; }
-    conns.forEach(c => { try { c.close(); } catch (e) { } });
+    unsubscribers.forEach(fn => { try { fn(); } catch (e) { } });
+    unsubscribers = [];
+    if (roomRef) {
+        try {
+            if (isHost) roomRef.remove();
+            else if (presenceRef) presenceRef.remove();
+        } catch (e) { }
+    }
+    roomRef = null;
+    presenceRef = null;
+    conn = null;
     conns = [];
-    if (peer) { try { peer.destroy(); } catch (e) { } peer = null; }
 }
 
 function initPeer(onOpenCb, onDataCb, onConnectionCb, customId = null) {
-    closePeer(); // never keep a previous signaling socket around
+    closePeer(); // never keep a previous room around
     peerClosedByUs = false;
-    peerReconnectAttempts = 0;
-    peer = customId ? new Peer(customId, peerConfig) : new Peer(peerConfig);
-    peer.on('open', (id) => {
-        myPeerId = id;
-        peerReconnectAttempts = 0;
-        onOpenCb(id);
-    });
+    if (!initDatabase()) {
+        if (window.onPeerErrorLocal) window.onPeerErrorLocal('network', 'firebase-unavailable');
+        return;
+    }
+    myPeerId = newPlayerId();
 
-    // The broker socket drops on flaky networks. Without reconnecting, the room
-    // stays open but nobody can find it anymore, so retry with backoff.
-    peer.on('disconnected', () => {
-        if (peerClosedByUs || !peer) return;
-        if (peerReconnectAttempts >= PEER_MAX_RECONNECT) {
-            if (window.onPeerErrorLocal) window.onPeerErrorLocal('network', 'reconnect failed');
+    if (!customId) {
+        // Client bootstrap: the room code comes from the join form.
+        onOpenCb(null);
+        return;
+    }
+
+    const code = customId;
+    const ref = db.ref('rooms/' + code);
+
+    ref.child('meta').once('value').then(snap => {
+        if (snap.exists()) {
+            // Code already used by a live room: app.js retries with a new one.
+            if (window.onPeerErrorLocal) window.onPeerErrorLocal('unavailable-id', 'code taken');
             return;
         }
-        peerReconnectAttempts++;
-        setTimeout(() => {
-            if (!peer || peerClosedByUs || peer.destroyed) return;
-            try { peer.reconnect(); } catch (e) { console.error('Peer reconnect failed:', e); }
-        }, 1000 * peerReconnectAttempts);
-    });
+        roomRef = ref;
+        isHost = true;
+        return ref.child('meta').set({ host: myPeerId, createdAt: Date.now() }).then(() => {
+            // If the host disappears, the whole room goes with it.
+            ref.onDisconnect().remove();
 
-    peer.on('error', (err) => {
-        console.error('Peer error:', err);
-        if (window.onPeerErrorLocal) {
-            window.onPeerErrorLocal((err && err.type) || 'unknown', (err && err.message) || '');
-        } else if (window.showNotificationLocal) {
-            window.showNotificationLocal('Error de conexión: ' + err.type);
-        }
-    });
-
-    peer.on('connection', (connection) => {
-        if (!isHost) return;
-        connection._lastSeen = Date.now();
-        if (gameState.players.length >= 6) {
-            connection.on('open', () => {
-                connection.send({ type: 'ERROR', code: 'ROOM_FULL' });
-                setTimeout(() => connection.close(), 1000);
+            const onPresenceAdded = ref.child('presence').on('child_added', snap => {
+                const id = snap.key;
+                if (id === myPeerId) return;
+                if (gameState.players.length >= 6) {
+                    ref.child('events/' + id).push({ type: 'ERROR', code: 'ROOM_FULL' });
+                    ref.child('presence/' + id).remove();
+                    return;
+                }
+                if (conns.some(c => c.peer === id)) return;
+                conns.push(makeVirtualConn(ref, id));
+                if (onConnectionCb) onConnectionCb(id);
+                addPlayerBase(id, `Gamer ${gameState.players.length + 1}`);
+                broadcastState();
             });
-            return;
-        }
-        conns.push(connection);
-        connection.on('data', (data) => {
-            connection._lastSeen = Date.now();
-            if (data.type === 'ACTION') handleAction(data, connection.peer);
+            const onPresenceRemoved = ref.child('presence').on('child_removed', snap => {
+                const id = snap.key;
+                if (id === myPeerId) return;
+                if (!conns.some(c => c.peer === id)) return;
+                conns = conns.filter(c => c.peer !== id);
+                handleDisconnect(id);
+            });
+            unsubscribers.push(() => ref.child('presence').off('child_added', onPresenceAdded));
+            unsubscribers.push(() => ref.child('presence').off('child_removed', onPresenceRemoved));
+
+            const onAction = ref.child('actions').on('child_added', snap => {
+                const data = snap.val();
+                snap.ref.remove();
+                if (data && data.from) handleAction(data, data.from);
+            });
+            unsubscribers.push(() => ref.child('actions').off('child_added', onAction));
+
+            onOpenCb(code);
         });
-        connection.on('open', () => {
-            connection._lastSeen = Date.now();
-            onConnectionCb(connection.peer);
-            addPlayerBase(connection.peer, `Gamer ${gameState.players.length + 1}`);
-            broadcastState();
-        });
+    }).catch(err => {
+        console.error('Create room failed:', err);
+        if (window.onPeerErrorLocal) window.onPeerErrorLocal('network', (err && err.message) || '');
     });
 }
 
 function joinGame(hostId, onDataCb, onJoinSuccess) {
-    if (!peer) return;
-    let voluntarilyLeft = false;
-    let opened = false;
+    if (!initDatabase()) {
+        if (window.onJoinFailedLocal) window.onJoinFailedLocal('connection');
+        return;
+    }
     let failedReported = false;
-    let iceWatch = null;
-
     const reportFailure = (reason) => {
-        if (failedReported || opened || peerClosedByUs) return;
+        if (failedReported) return;
         failedReported = true;
         clearTimeout(joinTimeoutId);
         joinTimeoutId = null;
-        clearInterval(iceWatch);
-        try { if (conn) conn.close(); } catch (e) { }
         if (window.onJoinFailedLocal) window.onJoinFailedLocal(reason);
     };
-    conn = peer.connect(hostId);
-    // A blocked NAT/firewall leaves the handshake pending forever: fail with a
-    // clear message instead of hanging on "Conectando..." indefinitely.
+
+    myPeerId = newPlayerId();
+    const ref = db.ref('rooms/' + hostId);
+    // Reading the room tells us whether the code exists at all.
     joinTimeoutId = setTimeout(() => reportFailure('join-timeout'), 15000);
-    conn.on('error', () => reportFailure('connection'));
-    // Tell "blocked network" apart from "wrong room code": when ICE fails the two
-    // devices cannot reach each other and only a TURN relay can fix it.
-    iceWatch = setInterval(() => {
-        if (!conn) { clearInterval(iceWatch); return; }
-        const pc = conn.peerConnection;
-        if (!pc) return;
-        clearInterval(iceWatch);
-        pc.addEventListener('iceconnectionstatechange', () => {
-            if (pc.iceConnectionState === 'failed') reportFailure('ice-failed');
-        });
-    }, 250);
-    setTimeout(() => clearInterval(iceWatch), 30000);
-    conn.on('open', () => {
-        if (failedReported) { try { conn.close(); } catch (e) { } return; }
-        opened = true;
+
+    ref.child('meta').once('value').then(snap => {
+        if (failedReported) return;
         clearTimeout(joinTimeoutId);
         joinTimeoutId = null;
-        clearInterval(iceWatch);
+        if (!snap.exists()) { reportFailure('room-not-found'); return; }
+
+        roomRef = ref;
+        presenceRef = ref.child('presence/' + myPeerId);
+        presenceRef.set({ joinedAt: Date.now() });
+        presenceRef.onDisconnect().remove(); // cleans up if the tab is closed
+
+        const onState = ref.child('state').on('value', snapshot => {
+            const raw = snapshot.val();
+            if (!raw) {
+                // The host left, so the room node is gone.
+                if (!peerClosedByUs && window.showDisconnectLocal) window.showDisconnectLocal();
+                return;
+            }
+            const state = normalizeState(raw);
+            Object.assign(gameState, state);
+            onDataCb(state);
+        });
+        unsubscribers.push(() => ref.child('state').off('value', onState));
+
+        const onEvent = ref.child('events/' + myPeerId).on('child_added', snapshot => {
+            const data = snapshot.val();
+            snapshot.ref.remove();
+            handleClientMessage(data);
+        });
+        unsubscribers.push(() => ref.child('events/' + myPeerId).off('child_added', onEvent));
+
         onJoinSuccess();
+    }).catch(err => {
+        console.error('Join failed:', err);
+        reportFailure('connection');
     });
-    conn.on('data', (data) => {
-        if (data.type === 'STATE_UPDATE') {
-            Object.assign(gameState, data.state);
-            onDataCb(data.state);
-        } else if (data.type === 'PROMPT_BUY') {
-            if (window.promptBuyLocal) window.promptBuyLocal(data.cellIndex, data.price);
-        } else if (data.type === 'NOTIFICATION') {
-            if (window.showNotificationLocal) window.showNotificationLocal(data.message);
-        } else if (data.type === 'CARD_DRAWN') {
-            if (window.showCardLocal) window.showCardLocal(data.card, data.player);
-        } else if (data.type === 'ANSWER_REVEALED') {
-            const el = document.getElementById('modal-answer-text');
-            if (el) el.classList.remove('hidden');
-        } else if (data.type === 'CLOSE_CARD') {
-            document.getElementById('card-modal').classList.add('hidden');
-        } else if (data.type === 'CHAT') {
-            if (window.onChatLocal) window.onChatLocal(data);
-        } else if (data.type === 'PING') {
-            if (conn && conn.open) conn.send({ type: 'PONG' });
-        } else if (data.type === 'ERROR') {
-            voluntarilyLeft = true;
-            const texts = GameData.languages[window.currentLang || 'es'];
-            if (data.code === 'ROOM_FULL') alert(texts.ERROR_FULL);
-            if (data.code === 'KICKED') alert(texts.KICKED_MSG);
-            location.reload();
-        }
+}
+
+// Firebase drops empty objects and empty arrays from stored data, so the state
+// read back arrives without `houses`, `mortgaged`, `usedSurpriseIds`... and the
+// UI code assumes they exist. Restore the shape once, on every update.
+function normalizeState(raw) {
+    const state = raw || {};
+    if (!Array.isArray(state.players)) state.players = Object.values(state.players || {});
+    state.players.forEach(p => {
+        if (!Array.isArray(p.properties)) p.properties = Object.values(p.properties || {});
+        if (!Array.isArray(p.gifts)) p.gifts = Object.values(p.gifts || {});
     });
-    conn.on('close', function () {
-        if (conn !== this) return;               // already replaced/closed
-        if (!opened) { reportFailure('closed'); return; }
-        if (voluntarilyLeft) return;             // we left on purpose
-        if (window.showDisconnectLocal) window.showDisconnectLocal();
-    });
+    state.properties = state.properties || {};
+    state.houses = state.houses || {};
+    state.mortgaged = state.mortgaged || {};
+    state.usedSurpriseIds = state.usedSurpriseIds || [];
+    state.usedQuestionIds = state.usedQuestionIds || [];
+    if (state.lastDice && !Array.isArray(state.lastDice)) {
+        state.lastDice = [state.lastDice[0], state.lastDice[1]];
+    }
+    return state;
+}
+
+// Messages the host sends to one player (buy prompt, cards, notifications...).
+function handleClientMessage(data) {
+    if (!data) return;
+    if (data.type === 'PROMPT_BUY') {
+        if (window.promptBuyLocal) window.promptBuyLocal(data.cellIndex, data.price);
+    } else if (data.type === 'NOTIFICATION') {
+        if (window.showNotificationLocal) window.showNotificationLocal(data.message);
+    } else if (data.type === 'CARD_DRAWN') {
+        if (window.showCardLocal) window.showCardLocal(data.card, data.player);
+    } else if (data.type === 'ANSWER_REVEALED') {
+        const el = document.getElementById('modal-answer-text');
+        if (el) el.classList.remove('hidden');
+    } else if (data.type === 'CLOSE_CARD') {
+        const card = document.getElementById('card-modal');
+        if (card) card.classList.add('hidden');
+    } else if (data.type === 'CHAT') {
+        if (window.onChatLocal) window.onChatLocal(data);
+    } else if (data.type === 'ERROR') {
+        const texts = GameData.languages[window.currentLang || 'es'];
+        if (data.code === 'ROOM_FULL') alert(texts.ERROR_FULL);
+        if (data.code === 'KICKED') alert(texts.KICKED_MSG);
+        location.reload();
+    }
 }
 
 function broadcastState() {
     if (!isHost) return;
-    conns.forEach(c => {
-        if (c.open) {
-            c.send({ type: 'STATE_UPDATE', state: gameState });
-        }
-    });
+    if (roomRef) roomRef.child('state').set(gameState);
     if (window.updateGameUI) window.updateGameUI(gameState);
 }
 
@@ -260,8 +329,8 @@ function addPlayerBase(id, name) {
 function sendActionToHost(actionData) {
     if (isHost) {
         handleAction(actionData, myPeerId);
-    } else if (conn && conn.open) {
-        conn.send({ type: 'ACTION', ...actionData });
+    } else if (roomRef) {
+        roomRef.child('actions').push({ ...actionData, from: myPeerId });
     }
 }
 
@@ -670,20 +739,13 @@ function handleAction(data, senderId) {
     }
 }
 
-/* ===== Heartbeat / disconnection handling ===== */
+/* ===== Presence / disconnection handling ===== */
+// Firebase's onDisconnect() removes a player's presence node when their tab
+// closes, and the host reacts to that change. No polling needed any more.
 let heartbeatTimer = null;
 
 function startHeartbeat() {
     stopHeartbeat();
-    heartbeatTimer = setInterval(() => {
-        if (!isHost) return;
-        const now = Date.now();
-        const stale = conns.filter(c => c.open && now - (c._lastSeen || now) > 15000);
-        stale.forEach(c => handleDisconnect(c.peer));
-        conns.forEach(c => {
-            if (c.open) c.send({ type: 'PING' });
-        });
-    }, 5000);
 }
 
 function stopHeartbeat() {

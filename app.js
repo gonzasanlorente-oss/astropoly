@@ -163,7 +163,8 @@ function initUI() {
                 gameState.extraRoll = false;
                 gameState.consecutiveDoubles = 0;
 
-                addPlayerBase(id, 'Anfitrión');
+                // The host's player id is its own peer id, not the room code.
+                addPlayerBase(myPeerId, 'Anfitrión');
                 window.updateGameUI(gameState);
                 startHeartbeat();
             },
@@ -179,7 +180,7 @@ function initUI() {
             alert(GameData.languages[currentLang].ROOM_CODE_INVALID);
             return;
         }
-        if (typeof Peer === 'undefined') {
+        if (typeof firebase === 'undefined' || !window.ASTROPOLY_DB_URL) {
             showNotification(GameData.languages[currentLang].CONNECTION_ERROR);
             return;
         }
@@ -195,7 +196,7 @@ function initUI() {
             alert(GameData.languages[currentLang].ROOM_CODE_INVALID);
             return;
         }
-        if (typeof Peer === 'undefined') {
+        if (typeof firebase === 'undefined' || !window.ASTROPOLY_DB_URL) {
             showNotification(GameData.languages[currentLang].CONNECTION_ERROR);
             return;
         }
@@ -432,8 +433,8 @@ function initUI() {
     // A join attempt that never opens (blocked NAT/firewall) or drops early.
     window.onJoinFailedLocal = function(reason) {
         const texts = GameData.languages[currentLang] || GameData.languages['es'];
-        if (reason === 'join-timeout') failLobbyAttempt(texts.JOIN_TIMEOUT);
-        else if (reason === 'ice-failed') failLobbyAttempt(texts.NAT_BLOCKED);
+        if (reason === 'room-not-found') failLobbyAttempt(texts.ROOM_NOT_FOUND);
+        else if (reason === 'join-timeout') failLobbyAttempt(texts.JOIN_TIMEOUT);
         else failLobbyAttempt(texts.CONNECTION_ERROR);
     };
 
