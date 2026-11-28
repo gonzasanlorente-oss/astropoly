@@ -65,10 +65,7 @@ function validRoomCode(code) {
 
 function leaveToMenu() {
     stopHeartbeat();
-    if (conn) { try { conn.close(); } catch (e) { } conn = null; }
-    conns.forEach(c => { try { c.close(); } catch (e) { } });
-    conns = [];
-    if (peer) { try { peer.destroy(); } catch (e) { } peer = null; }
+    closePeer(); // signaling socket + every data connection
     isHost = false;
     myPeerId = null;
     Object.assign(gameState, {
@@ -102,6 +99,27 @@ document.addEventListener('DOMContentLoaded', () => {
     updateLanguageTexts();
 });
 
+// Disables the menu buttons while a create/join attempt is in flight and clears
+// the "Creando sala.../Conectando..." message once it resolves.
+function setLobbyBusy(message) {
+    document.getElementById('lobby-status').textContent = message || '';
+    const busy = !!message;
+    document.getElementById('btn-create-game').disabled = busy;
+    document.getElementById('btn-join-game').disabled = busy;
+}
+
+// Aborts a failed create/join attempt: frees the signaling socket, restores the
+// menu and tells the player what went wrong (it used to just hang forever).
+function failLobbyAttempt(message) {
+    closePeer();
+    isHost = false;
+    myPeerId = null;
+    setLobbyBusy(null);
+    document.getElementById('game-screen').classList.remove('active');
+    document.getElementById('main-menu').classList.add('active');
+    if (message) showNotification(message);
+}
+
 function initUI() {
     // Menus
     document.getElementById('btn-create-game').addEventListener('click', () => {
@@ -111,10 +129,15 @@ function initUI() {
             return;
         }
         const customId = raw || null;
-        document.getElementById('lobby-status').textContent = 'Creando sala...';
+        if (typeof Peer === 'undefined') {
+            showNotification(GameData.languages[currentLang].CONNECTION_ERROR);
+            return;
+        }
+        setLobbyBusy('Creando sala...');
         initPeer(
             (id) => {
                 isHost = true;
+                setLobbyBusy(null);
                 document.getElementById('current-room-code').textContent = id;
                 document.getElementById('main-menu').classList.remove('active');
                 document.getElementById('game-screen').classList.add('active');
@@ -138,8 +161,6 @@ function initUI() {
             (peerid) => { console.log('Peer joined: ', peerid); },
             customId
         );
-        document.getElementById('btn-create-game').disabled = true;
-        document.getElementById('btn-join-game').disabled = true;
     });
 
     document.getElementById('btn-join-game').addEventListener('click', () => {
@@ -149,11 +170,16 @@ function initUI() {
             alert(GameData.languages[currentLang].ROOM_CODE_INVALID);
             return;
         }
-        document.getElementById('lobby-status').textContent = 'Conectando...';
+        if (typeof Peer === 'undefined') {
+            showNotification(GameData.languages[currentLang].CONNECTION_ERROR);
+            return;
+        }
+        setLobbyBusy('Conectando...');
         initPeer((id) => {
             joinGame(code,
                 (state) => { window.updateGameUI(state); },
                 () => {
+                    setLobbyBusy(null);
                     document.getElementById('current-room-code').textContent = code;
                     document.getElementById('main-menu').classList.remove('active');
                     document.getElementById('game-screen').classList.add('active');
@@ -378,6 +404,12 @@ function initUI() {
     };
     window.showNotificationLocal = showNotification;
 
+    // A join attempt that never opens (blocked NAT/firewall) or drops early.
+    window.onJoinFailedLocal = function(reason) {
+        const texts = GameData.languages[currentLang] || GameData.languages['es'];
+        failLobbyAttempt(reason === 'join-timeout' ? texts.JOIN_TIMEOUT : texts.CONNECTION_ERROR);
+    };
+
     // PeerJS error handler: re-enable buttons and show readable message
     window.onPeerErrorLocal = function(type, msg) {
         const texts = GameData.languages[currentLang] || GameData.languages['es'];
@@ -391,12 +423,13 @@ function initUI() {
         } else {
             userMsg = msg || (texts.CONNECTION_ERROR || 'Error de conexión.');
         }
-        showNotification(userMsg, 'error');
-        // Re-enable create/join buttons so the user can retry
-        const btnCreate = document.getElementById('btn-create-room');
-        const btnJoin   = document.getElementById('btn-join-room');
-        if (btnCreate) btnCreate.disabled = false;
-        if (btnJoin)   btnJoin.disabled   = false;
+        // Only a failed attempt made from the menu resets the screen; an error
+        // in the middle of a game must not kick everybody back to the menu.
+        if (document.getElementById('main-menu').classList.contains('active')) {
+            failLobbyAttempt(userMsg);
+        } else {
+            showNotification(userMsg);
+        }
     };
 }
 

@@ -52,7 +52,11 @@
             RETURN_MENU: "VOLVER AL MENÚ",
             SURE_EXIT: "¿Salir de la partida?",
             DOUBLES: "¡DOBLES!",
-            ROOM_CODE_INVALID: "Código inválido. Usa 3-20 letras o números (sin espacios ni símbolos)."
+            ROOM_CODE_INVALID: "Código inválido. Usa 3-20 letras o números (sin espacios ni símbolos).",
+            ROOM_NOT_FOUND: "Sala no encontrada. Revisa el código con el anfitrión.",
+            ROOM_CODE_TAKEN: "Ese código ya está en uso. Elige otro.",
+            CONNECTION_ERROR: "Error de conexión. Revisa tu red e inténtalo de nuevo.",
+            JOIN_TIMEOUT: "No se pudo conectar a la sala. Comprueba el código y que el anfitrión siga dentro."
         },
         en: {
             MENU_TITLE: "MAIN MENU",
@@ -106,7 +110,11 @@
             RETURN_MENU: "BACK TO MENU",
             SURE_EXIT: "Leave the game?",
             DOUBLES: "DOUBLES!",
-            ROOM_CODE_INVALID: "Invalid code. Use 3-20 letters or numbers (no spaces or symbols)."
+            ROOM_CODE_INVALID: "Invalid code. Use 3-20 letters or numbers (no spaces or symbols).",
+            ROOM_NOT_FOUND: "Room not found. Check the code with the host.",
+            ROOM_CODE_TAKEN: "That code is already in use. Pick another one.",
+            CONNECTION_ERROR: "Connection error. Check your network and try again.",
+            JOIN_TIMEOUT: "Could not connect to the room. Check the code and that the host is still online."
         },
         fr: {
             MENU_TITLE: "MENU PRINCIPAL",
@@ -160,7 +168,11 @@
             RETURN_MENU: "RETOUR AU MENU",
             SURE_EXIT: "Quitter la partie ?",
             DOUBLES: "DOUBLE !",
-            ROOM_CODE_INVALID: "Code invalide. Utilisez 3-20 lettres ou chiffres (pas d'espaces ni symboles)."
+            ROOM_CODE_INVALID: "Code invalide. Utilisez 3-20 lettres ou chiffres (pas d'espaces ni symboles).",
+            ROOM_NOT_FOUND: "Salle introuvable. Vérifiez le code avec l'hôte.",
+            ROOM_CODE_TAKEN: "Ce code est déjà utilisé. Choisissez-en un autre.",
+            CONNECTION_ERROR: "Erreur de connexion. Vérifiez votre réseau et réessayez.",
+            JOIN_TIMEOUT: "Impossible de rejoindre la salle. Vérifiez le code et que l'hôte est toujours connecté."
         }
     },
     surprises: [

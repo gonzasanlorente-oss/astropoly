@@ -3,6 +3,9 @@ let conn = null; // for clients
 let conns = [];  // for host
 let isHost = false;
 let myPeerId = null;
+let peerClosedByUs = false;
+let peerReconnectAttempts = 0;
+const PEER_MAX_RECONNECT = 3;
 
 const gameState = {
     players: [],
@@ -62,7 +65,13 @@ const playerColors = ['#ff3333', '#3366ff', '#33ff33', '#ffff33', '#ff00ff', '#0
 // WebRTC Config for peer-to-peer discovery
 const peerConfig = {
     config: {
-        'iceServers': [
+        // Optional TURN relay: define window.ASTROPOLY_ICE_SERVERS before this
+        // script loads to add your own TURN credentials. Without TURN only
+        // direct (STUN) connections are possible, and restrictive networks
+        // (mobile data, school/office Wi-Fi, symmetric NAT) cannot connect.
+        'iceServers': (Array.isArray(window.ASTROPOLY_ICE_SERVERS) && window.ASTROPOLY_ICE_SERVERS.length)
+            ? window.ASTROPOLY_ICE_SERVERS
+            : [
             { urls: 'stun:stun.l.google.com:19302' },
             { urls: 'stun:stun1.l.google.com:19302' },
             { urls: 'stun:stun2.l.google.com:19302' },
@@ -73,17 +82,47 @@ const peerConfig = {
     }
 };
 
+// Closes the signaling socket and every data connection. Used when leaving a
+// game and before retrying a create/join attempt that failed.
+function closePeer() {
+    peerClosedByUs = true;
+    peerReconnectAttempts = 0;
+    if (conn) { try { conn.close(); } catch (e) { } conn = null; }
+    conns.forEach(c => { try { c.close(); } catch (e) { } });
+    conns = [];
+    if (peer) { try { peer.destroy(); } catch (e) { } peer = null; }
+}
+
 function initPeer(onOpenCb, onDataCb, onConnectionCb, customId = null) {
+    closePeer(); // never keep a previous signaling socket around
+    peerClosedByUs = false;
+    peerReconnectAttempts = 0;
     peer = customId ? new Peer(customId, peerConfig) : new Peer(peerConfig);
     peer.on('open', (id) => {
         myPeerId = id;
+        peerReconnectAttempts = 0;
         onOpenCb(id);
+    });
+
+    // The broker socket drops on flaky networks. Without reconnecting, the room
+    // stays open but nobody can find it anymore, so retry with backoff.
+    peer.on('disconnected', () => {
+        if (peerClosedByUs || !peer) return;
+        if (peerReconnectAttempts >= PEER_MAX_RECONNECT) {
+            if (window.onPeerErrorLocal) window.onPeerErrorLocal('network', 'reconnect failed');
+            return;
+        }
+        peerReconnectAttempts++;
+        setTimeout(() => {
+            if (!peer || peerClosedByUs || peer.destroyed) return;
+            try { peer.reconnect(); } catch (e) { console.error('Peer reconnect failed:', e); }
+        }, 1000 * peerReconnectAttempts);
     });
 
     peer.on('error', (err) => {
         console.error('Peer error:', err);
         if (window.onPeerErrorLocal) {
-            window.onPeerErrorLocal(err);
+            window.onPeerErrorLocal((err && err.type) || 'unknown', (err && err.message) || '');
         } else if (window.showNotificationLocal) {
             window.showNotificationLocal('Error de conexión: ' + err.type);
         }
@@ -116,8 +155,25 @@ function initPeer(onOpenCb, onDataCb, onConnectionCb, customId = null) {
 function joinGame(hostId, onDataCb, onJoinSuccess) {
     if (!peer) return;
     let voluntarilyLeft = false;
+    let opened = false;
+    let failedReported = false;
+
+    const reportFailure = (reason) => {
+        if (failedReported || opened) return;
+        failedReported = true;
+        clearTimeout(connectTimeout);
+        try { if (conn) conn.close(); } catch (e) { }
+        if (window.onJoinFailedLocal) window.onJoinFailedLocal(reason);
+    };
     conn = peer.connect(hostId);
+    // A blocked NAT/firewall leaves the handshake pending forever: fail with a
+    // clear message instead of hanging on "Conectando..." indefinitely.
+    const connectTimeout = setTimeout(() => reportFailure('join-timeout'), 15000);
+    conn.on('error', () => reportFailure('connection'));
     conn.on('open', () => {
+        if (failedReported) { try { conn.close(); } catch (e) { } return; }
+        opened = true;
+        clearTimeout(connectTimeout);
         onJoinSuccess();
     });
     conn.on('data', (data) => {
@@ -148,7 +204,9 @@ function joinGame(hostId, onDataCb, onJoinSuccess) {
         }
     });
     conn.on('close', function () {
-        if (voluntarilyLeft || conn !== this) return; // we left on purpose
+        if (conn !== this) return;               // already replaced/closed
+        if (!opened) { reportFailure('closed'); return; }
+        if (voluntarilyLeft) return;             // we left on purpose
         if (window.showDisconnectLocal) window.showDisconnectLocal();
     });
 }
